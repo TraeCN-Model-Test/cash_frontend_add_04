@@ -33,7 +33,13 @@ export const getTransactions = async (params = {}) => {
 export const getReports = async (params = {}) => {
   console.log('getReports called with params:', params)
   try {
-    const result = await request.get('/reports/', { params })
+    // 使用月度报表接口
+    const requestParams = {
+      month: new Date().toISOString().slice(0, 7), // 当前月份 YYYY-MM
+      ...params
+    }
+    console.log('Request params:', requestParams)
+    const result = await request.get('/reports/monthly', { params: requestParams })
     console.log('getReports result:', result)
     // 转换数据格式
     return transformReportData(result)

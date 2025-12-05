@@ -279,13 +279,23 @@ const fetchAllCounts = async () => {
     // 更新计数 - 修复：从pagination对象中获取total字段
     todosCount.value = todosRes?.pagination?.total || 0
     transactionsCount.value = transactionsRes?.pagination?.total || 0
-    reportsCount.value = reportsRes?.pagination?.total || (Array.isArray(reportsRes) ? reportsRes.length : 0)
+    reportsCount.value = reportsRes?.pagination?.total || 0
+    
+    // 同时预加载报表数据，确保报表标签页显示时有数据
+    if (reportsRes?.data) {
+      reports.value = reportsRes.data
+    } else if (Array.isArray(reportsRes)) {
+      reports.value = reportsRes
+    } else {
+      reports.value = [reportsRes].filter(Boolean)
+    }
     
     console.log('Counts updated:', {
       todos: todosCount.value,
       transactions: transactionsCount.value,
       reports: reportsCount.value
     })
+    console.log('Reports data preloaded in fetchAllCounts:', reports.value)
   } catch (error) {
     console.error('获取数据计数失败:', error)
     // 如果获取计数失败，设置默认值

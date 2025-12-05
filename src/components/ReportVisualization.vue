@@ -9,8 +9,8 @@
           </div>
           <div class="card-info">
             <div class="card-label">总收入</div>
-            <div class="card-value income-value">¥{{ formatAmount(reportData.total_income) }}</div>
-            <div class="card-change" v-if="reportData.comparison">
+            <div class="card-value income-value">¥{{ formatAmount(reportData?.total_income || 0) }}</div>
+            <div class="card-change" v-if="reportData?.comparison">
               <span :class="{ 'positive': reportData.comparison.income_change > 0, 'negative': reportData.comparison.income_change < 0 }">
                 {{ reportData.comparison.income_change > 0 ? '+' : '' }}{{ reportData.comparison.income_change }}%
               </span>
@@ -27,8 +27,8 @@
           </div>
           <div class="card-info">
             <div class="card-label">总支出</div>
-            <div class="card-value expense-value">¥{{ formatAmount(reportData.total_expense) }}</div>
-            <div class="card-change" v-if="reportData.comparison">
+            <div class="card-value expense-value">¥{{ formatAmount(reportData?.total_expense || 0) }}</div>
+            <div class="card-change" v-if="reportData?.comparison">
               <span :class="{ 'positive': reportData.comparison.expense_change < 0, 'negative': reportData.comparison.expense_change > 0 }">
                 {{ reportData.comparison.expense_change > 0 ? '+' : '' }}{{ reportData.comparison.expense_change }}%
               </span>
@@ -45,8 +45,8 @@
           </div>
           <div class="card-info">
             <div class="card-label">净余额</div>
-            <div class="card-value balance-value">¥{{ formatAmount(reportData.balance) }}</div>
-            <div class="card-change" v-if="reportData.comparison">
+            <div class="card-value balance-value">¥{{ formatAmount(reportData?.balance || 0) }}</div>
+            <div class="card-change" v-if="reportData?.comparison">
               <span :class="{ 'positive': reportData.comparison.balance_change > 0, 'negative': reportData.comparison.balance_change < 0 }">
                 {{ reportData.comparison.balance_change > 0 ? '+' : '' }}{{ reportData.comparison.balance_change }}%
               </span>
@@ -64,7 +64,7 @@
           <div class="card-info">
             <div class="card-label">交易类型数</div>
             <div class="card-value count-value">{{ categoryDetails.length }}</div>
-            <div class="card-period">{{ reportData.period }}</div>
+            <div class="card-period">{{ reportData?.period || '' }}</div>
           </div>
         </div>
       </el-card>
@@ -96,10 +96,6 @@
       <el-card class="chart-card chart-card-full">
         <div class="chart-header">
           <h3 class="chart-title">分类收支对比</h3>
-          <el-select v-model="chartType" placeholder="选择图表类型" @change="updateComparisonChart">
-            <el-option label="柱状图" value="bar" />
-            <el-option label="折线图" value="line" />
-          </el-select>
         </div>
         <div class="chart-content">
           <v-chart :option="comparisonChartOption" autoresize />
@@ -114,10 +110,26 @@
       </div>
       <el-table :data="categoryDetails" border stripe style="width: 100%">
         <el-table-column prop="category" label="分类" width="120" align="center" />
-        <el-table-column prop="income" label="收入" width="120" align="right" :formatter="formatAmount" />
-        <el-table-column prop="expense" label="支出" width="120" align="right" :formatter="formatAmount" />
-        <el-table-column prop="income_percentage" label="收入占比" width="120" align="center" :formatter="formatPercentage" />
-        <el-table-column prop="expense_percentage" label="支出占比" width="120" align="center" :formatter="formatPercentage" />
+        <el-table-column prop="income" label="收入" width="120" align="right">
+          <template #default="scope">
+            {{ formatAmount(scope.row.income) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="expense" label="支出" width="120" align="right">
+          <template #default="scope">
+            {{ formatAmount(scope.row.expense) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="income_percentage" label="收入占比" width="120" align="center">
+          <template #default="scope">
+            {{ formatPercentage(scope.row.income_percentage) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="expense_percentage" label="支出占比" width="120" align="center">
+          <template #default="scope">
+            {{ formatPercentage(scope.row.expense_percentage) }}
+          </template>
+        </el-table-column>
         <el-table-column prop="count" label="交易笔数" width="100" align="center" />
       </el-table>
     </el-card>
@@ -125,73 +137,62 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { Wallet, ShoppingCart, TrendCharts, Document } from '@element-plus/icons-vue'
-import VChart from 'vue-echarts'
+import { ref, computed, onMounted, watch } from 'vue'
 import { use } from 'echarts/core'
-import {
-  CanvasRenderer,
-  SVGRenderer
-} from 'echarts/renderers'
-import {
-  PieChart,
-  BarChart,
-  LineChart
-} from 'echarts/charts'
+import { CanvasRenderer } from 'echarts/renderers'
+import { PieChart, BarChart, LineChart } from 'echarts/charts'
 import {
   TitleComponent,
   TooltipComponent,
   LegendComponent,
-  GridComponent,
-  DataZoomComponent
+  GridComponent
 } from 'echarts/components'
+import VChart from 'vue-echarts'
+import { Wallet, ShoppingCart, TrendCharts, Document } from '@element-plus/icons-vue'
 
-// 注册ECharts组件
+// 注册必要的组件
 use([
   CanvasRenderer,
-  SVGRenderer,
   PieChart,
   BarChart,
   LineChart,
   TitleComponent,
   TooltipComponent,
   LegendComponent,
-  GridComponent,
-  DataZoomComponent
+  GridComponent
 ])
 
+// 定义props
 const props = defineProps({
   reportData: {
     type: Object,
-    default: () => ({
-      total_income: 0,
-      total_expense: 0,
-      balance: 0,
-      transaction_count: 0,
-      period: '',
-      category_stats: {},
-      comparison: null
-    })
+    required: true
   }
 })
 
-const chartType = ref('bar')
+
 
 // 格式化金额
 const formatAmount = (amount) => {
-  return parseFloat(amount).toFixed(2)
+  return new Intl.NumberFormat('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(amount)
 }
 
 // 格式化百分比
 const formatPercentage = (percentage) => {
-  return `${parseFloat(percentage).toFixed(2)}%`
+  if (percentage === null || percentage === undefined || isNaN(percentage)) {
+    return '0.00%'
+  }
+  return `${percentage.toFixed(2)}%`
 }
 
-// 分类详情数据
+// 计算分类详情
 const categoryDetails = computed(() => {
+  const categoryStats = props.reportData?.category_stats || {}
   const details = []
-  const categoryStats = props.reportData.category_stats || {}
-  
+
   for (const [category, stats] of Object.entries(categoryStats)) {
     details.push({
       category,
@@ -202,369 +203,255 @@ const categoryDetails = computed(() => {
       count: stats.count || 0
     })
   }
-  
+
   return details
 })
 
-// 收入分类占比饼图配置
+// 收入分类饼图配置
 const incomePieOption = computed(() => {
-  const categoryStats = props.reportData.category_stats || {}
+  const categoryStats = props.reportData?.category_stats || {}
   const incomeData = []
-  const totalIncome = props.reportData.total_income || 0
-  
-  // 准备收入数据
+
   for (const [category, stats] of Object.entries(categoryStats)) {
-    if (stats.income && stats.income > 0) {
+    if (stats.income > 0) {
       incomeData.push({
-        value: stats.income,
         name: category,
-        percentage: totalIncome > 0 ? ((stats.income / totalIncome) * 100).toFixed(2) : 0
+        value: stats.income
       })
     }
   }
-  
-  // 如果没有收入数据，显示提示
-  if (incomeData.length === 0) {
-    return {
-      tooltip: {
-        trigger: 'item'
-      },
-      series: [
-        {
-          name: '收入分类',
-          type: 'pie',
-          radius: ['40%', '70%'],
-          data: [{
-            value: 1,
-            name: '暂无收入数据',
-            itemStyle: { color: '#e4e7ed' }
-          }],
-          label: {
-            show: true,
-            formatter: '{b}',
-            fontSize: 16
-          }
-        }
-      ]
-    }
-  }
-  
+
   return {
     tooltip: {
       trigger: 'item',
-      formatter: '{b}: ¥{c} ({d}%)'
+      formatter: '{a} <br/>{b}: ¥{c} ({d}%)'
     },
     legend: {
       orient: 'vertical',
-      left: 10,
-      top: 'center'
+      left: 'left'
     },
     series: [
       {
         name: '收入分类',
         type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 2
-        },
-        label: {
-          show: true,
-          position: 'outside',
-          formatter: '{b}: {d}%'
-        },
+        radius: '50%',
+        data: incomeData,
         emphasis: {
-          label: {
-            show: true,
-            fontSize: 14,
-            fontWeight: 'bold'
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: 'rgba(0, 0, 0, 0.5)'
           }
-        },
-        labelLine: {
-          show: true
-        },
-        data: incomeData
+        }
       }
     ]
   }
 })
 
-// 支出分类占比饼图配置
+// 支出分类饼图配置
 const expensePieOption = computed(() => {
-  const categoryStats = props.reportData.category_stats || {}
+  const categoryStats = props.reportData?.category_stats || {}
   const expenseData = []
-  const totalExpense = props.reportData.total_expense || 0
-  
-  // 准备支出数据
+
   for (const [category, stats] of Object.entries(categoryStats)) {
-    if (stats.expense && stats.expense > 0) {
+    if (stats.expense > 0) {
       expenseData.push({
-        value: stats.expense,
         name: category,
-        percentage: totalExpense > 0 ? ((stats.expense / totalExpense) * 100).toFixed(2) : 0
+        value: stats.expense
       })
     }
   }
-  
-  // 如果没有支出数据，显示提示
-  if (expenseData.length === 0) {
-    return {
-      tooltip: {
-        trigger: 'item'
-      },
-      series: [
-        {
-          name: '支出分类',
-          type: 'pie',
-          radius: ['40%', '70%'],
-          data: [{
-            value: 1,
-            name: '暂无支出数据',
-            itemStyle: { color: '#e4e7ed' }
-          }],
-          label: {
-            show: true,
-            formatter: '{b}',
-            fontSize: 16
-          }
-        }
-      ]
-    }
-  }
-  
+
   return {
     tooltip: {
       trigger: 'item',
-      formatter: '{b}: ¥{c} ({d}%)'
+      formatter: '{a} <br/>{b}: ¥{c} ({d}%)'
     },
     legend: {
       orient: 'vertical',
-      left: 10,
-      top: 'center'
+      left: 'left'
     },
     series: [
       {
         name: '支出分类',
         type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 2
-        },
-        label: {
-          show: true,
-          position: 'outside',
-          formatter: '{b}: {d}%'
-        },
+        radius: '50%',
+        data: expenseData,
         emphasis: {
-          label: {
-            show: true,
-            fontSize: 14,
-            fontWeight: 'bold'
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: 'rgba(0, 0, 0, 0.5)'
           }
-        },
-        labelLine: {
-          show: true
-        },
-        data: expenseData
+        }
       }
     ]
   }
 })
 
 // 分类收支对比图表配置
-const comparisonChartOption = computed(() => {
-  const categoryStats = props.reportData.category_stats || {}
-  const categories = Object.keys(categoryStats)
-  const incomeData = categories.map(category => categoryStats[category].income || 0)
-  const expenseData = categories.map(category => categoryStats[category].expense || 0)
-  
-  // 如果没有数据，显示提示
-  if (categories.length === 0) {
-    return {
-      tooltip: {
-        trigger: 'axis'
-      },
-      grid: {
-        left: '3%',
-        right: '4%',
-        bottom: '3%',
-        containLabel: true
-      },
-      series: []
+const comparisonChartOption = ref({
+  tooltip: {
+    trigger: 'axis',
+    axisPointer: {
+      type: 'shadow'
     }
+  },
+  legend: {
+    data: ['收入', '支出']
+  },
+  grid: {
+    left: '3%',
+    right: '4%',
+    bottom: '15%', // 增加底部边距，避免图例与图表重叠
+    containLabel: true
+  },
+  xAxis: {
+    type: 'category',
+    data: []
+  },
+  yAxis: {
+    type: 'value'
+  },
+  series: [
+    {
+      name: '收入',
+      type: 'bar',
+      data: []
+    },
+    {
+      name: '支出',
+      type: 'bar',
+      data: []
+    }
+  ]
+})
+
+// 更新对比图表
+const updateComparisonChart = () => {
+  const categoryStats = props.reportData?.category_stats || {}
+  const categories = []
+  const incomeData = []
+  const expenseData = []
+
+  for (const [category, stats] of Object.entries(categoryStats)) {
+    categories.push(category)
+    incomeData.push(stats.income || 0)
+    expenseData.push(stats.expense || 0)
   }
-  
-  const baseOption = {
+
+  comparisonChartOption.value = {
     tooltip: {
       trigger: 'axis',
       axisPointer: {
-        type: chartType.value === 'line' ? 'cross' : 'shadow'
-      },
-      formatter: (params) => {
-        let result = params[0].name + '<br/>'
-        params.forEach(param => {
-          if (param.value > 0) {
-            result += `${param.marker}${param.seriesName}: ¥${formatAmount(param.value)}<br/>`
-          }
-        })
-        return result
+        type: 'shadow'
       }
     },
     legend: {
-      data: ['收入', '支出'],
-      top: 0
+      data: ['收入', '支出']
     },
     grid: {
       left: '3%',
       right: '4%',
-      bottom: '15%',
+      bottom: '15%', // 增加底部边距，避免图例与图表重叠
       containLabel: true
     },
     xAxis: {
       type: 'category',
-      data: categories,
-      axisLabel: {
-        rotate: 45,
-        interval: 0
-      }
+      data: categories
     },
     yAxis: {
-      type: 'value',
-      axisLabel: {
-        formatter: '¥{value}'
-      }
+      type: 'value'
     },
     series: [
       {
         name: '收入',
-        type: chartType.value,
+        type: 'bar',
         data: incomeData,
         itemStyle: {
-          color: '#67c23a'
-        },
-        emphasis: {
-          focus: 'series'
-        },
-        // 只显示有数据的项
-        dataFilter: {
-          type: 'filter',
-          config: {
-            '>': 0
-          }
+          color: '#67C23A'
         }
       },
       {
         name: '支出',
-        type: chartType.value,
+        type: 'bar',
         data: expenseData,
         itemStyle: {
-          color: '#f56c6c'
-        },
-        emphasis: {
-          focus: 'series'
-        },
-        // 只显示有数据的项
-        dataFilter: {
-          type: 'filter',
-          config: {
-            '>': 0
-          }
+          color: '#F56C6C'
         }
       }
     ]
   }
-  
-  return baseOption
-})
-
-// 更新对比图表类型
-const updateComparisonChart = () => {
-  // 图表会自动根据chartType的变化更新
 }
 
 // 监听报表数据变化
-watch(() => props.reportData, (newData) => {
-  console.log('报表数据更新:', newData)
-}, { deep: true })
+watch(() => props.reportData, () => {
+  updateComparisonChart()
+}, { immediate: true, deep: true })
+
+// 初始化
+onMounted(() => {
+  updateComparisonChart()
+})
 </script>
 
 <style scoped>
 .report-visualization {
-  padding: 20px 0;
+  padding: 20px;
+  background-color: #f5f7fa;
+  min-height: 100vh;
 }
 
-/* 概览卡片 */
 .overview-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 20px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 
 .overview-card {
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .overview-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-}
-
-.income-card {
-  border-left: 4px solid #67c23a;
-}
-
-.expense-card {
-  border-left: 4px solid #f56c6c;
-}
-
-.balance-card {
-  border-left: 4px solid #409eff;
-}
-
-.count-card {
-  border-left: 4px solid #909399;
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px 0 rgba(0, 0, 0, 0.1);
 }
 
 .card-content {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
+  padding: 5px;
 }
 
 .card-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
-  color: white;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  margin-right: 16px;
+  font-size: 24px;
+  color: #fff;
 }
 
 .income-card .card-icon {
-  background: linear-gradient(135deg, #67c23a 0%, #5eb83c 100%);
+  background-color: #67c23a;
 }
 
 .expense-card .card-icon {
-  background: linear-gradient(135deg, #f56c6c 0%, #f35a5a 100%);
+  background-color: #f56c6c;
 }
 
 .balance-card .card-icon {
-  background: linear-gradient(135deg, #409eff 0%, #3688e6 100%);
+  background-color: #409eff;
 }
 
 .count-card .card-icon {
-  background: linear-gradient(135deg, #909399 0%, #7e8287 100%);
+  background-color: #e6a23c;
 }
 
 .card-info {
@@ -573,14 +460,14 @@ watch(() => props.reportData, (newData) => {
 
 .card-label {
   font-size: 14px;
-  color: #666;
-  margin-bottom: 4px;
+  color: #909399;
+  margin-bottom: 8px;
 }
 
 .card-value {
   font-size: 24px;
-  font-weight: 600;
-  margin-bottom: 4px;
+  font-weight: bold;
+  margin-bottom: 5px;
 }
 
 .income-value {
@@ -596,118 +483,126 @@ watch(() => props.reportData, (newData) => {
 }
 
 .count-value {
-  color: #909399;
+  color: #e6a23c;
 }
 
 .card-change {
-  font-size: 12px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  font-size: 12px;
 }
 
-.card-change .positive {
+.positive {
   color: #67c23a;
 }
 
-.card-change .negative {
+.negative {
   color: #f56c6c;
 }
 
 .change-label {
+  margin-left: 5px;
   color: #909399;
 }
 
 .card-period {
   font-size: 12px;
   color: #909399;
+  margin-top: 5px;
 }
 
-/* 分类图表容器 */
 .category-charts-container {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
   gap: 20px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
+}
+
+.chart-card {
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
 }
 
 .chart-card-full {
   grid-column: 1 / -1;
 }
 
-.chart-card {
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  padding: 20px;
-}
-
 .chart-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #ebeef5;
 }
 
 .chart-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
   margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
 }
 
 .chart-content {
-  height: 400px;
+  height: 300px;
+  padding: 10px;
 }
 
-/* 饼图图表内容高度调整 */
-.chart-card:not(.chart-card-full) .chart-content {
-  height: 350px;
-}
-
-/* 详情表格 */
 .detail-card {
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
 }
 
 .card-header {
-  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #ebeef5;
 }
 
 .card-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
   margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
 }
 
 /* 响应式设计 */
-@media (max-width: 1200px) {
-  .category-charts-container {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 968px) {
-  .category-charts-container {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 768px) {
   .overview-cards {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+  }
+  
+  .category-charts-container {
     grid-template-columns: 1fr;
+    gap: 15px;
   }
   
   .chart-content {
-    height: 300px;
+    height: 250px;
   }
   
-  .chart-header {
+  .card-content {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+    text-align: center;
+  }
+  
+  .card-icon {
+    margin-right: 0;
+    margin-bottom: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .report-visualization {
+    padding: 10px;
+  }
+  
+  .overview-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  
+  .chart-content {
+    height: 200px;
   }
 }
 </style>

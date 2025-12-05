@@ -115,10 +115,12 @@ export const transformTransactionData = (backendData) => {
  * @returns {Object} 转换后的数据格式
  */
 export const transformReportData = (backendData) => {
-  if (!backendData) return null
+  if (!backendData) return { data: [] }
   
-  // 报表API返回的是单个报表对象，不是列表，所以不需要处理items数组
-  // 直接返回转换后的单个报表对象
+  console.log('原始报表数据:', backendData)
+  
+  // 报表API返回的是单个报表对象，不是列表，所以需要包装在data数组中
+  // 以便与其他API保持一致的数据格式
   const report = {
     id: Date.now(), // 生成临时ID
     report_type: backendData.time_dimension || 'monthly', // 使用report_type替代time_dimension，并提供默认值
@@ -133,15 +135,12 @@ export const transformReportData = (backendData) => {
     comparison: backendData.comparison || {}
   }
   
-  // 为了保持与其他API的一致性，将报表对象包装在data数组中
-  // 并添加分页信息，total设为1（因为只有一个报表）
+  console.log('转换后的报表数据:', report)
+  
+  // 返回包含data数组的对象，与其他API保持一致
   return {
     data: [report],
-    // 报表API不返回分页信息，但为了保持一致性，我们提供默认值
     total: 1,
-    page: 1,
-    size: 1,
-    pages: 1,
     pagination: {
       total: 1,
       page: 1,
