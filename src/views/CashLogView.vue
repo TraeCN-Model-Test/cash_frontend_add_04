@@ -89,23 +89,17 @@
       </el-tab-pane>
       
       <el-tab-pane label="财务报表" name="reports">
-        <DataList
-          title="财务报表"
-          :data="reports"
-          :columns="reportColumns"
-          :loading="loading"
-          :pagination="reportsPagination"
-          @page-change="handleReportsPageChange"
-        />
+        <ReportVisualization :report-data="currentReportData" />
       </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import FilterForm from '../components/FilterForm.vue'
 import DataList from '../components/DataList.vue'
+import ReportVisualization from '../components/ReportVisualization.vue'
 import { List, Wallet, Document } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getTodos, getTransactions, getReports } from '../api/index.js'
@@ -121,6 +115,19 @@ const reports = ref([])
 const todosCount = ref(0)
 const transactionsCount = ref(0)
 const reportsCount = ref(0)
+
+// 当前报表数据
+const currentReportData = computed(() => {
+  return reports.value.length > 0 ? reports.value[0] : {
+    total_income: 0,
+    total_expense: 0,
+    balance: 0,
+    transaction_count: 0,
+    period: '',
+    category_stats: {},
+    comparison: null
+  }
+})
 
 // 分页配置
 const todosPagination = reactive({
@@ -164,15 +171,7 @@ const transactionColumns = ref([
   { prop: 'month', label: '月份', width: 100, align: 'center' }
 ])
 
-const reportColumns = ref([
-  { prop: 'id', label: 'ID', width: 80, align: 'center' },
-  { prop: 'time_dimension', label: '时间维度', width: 120, align: 'center' },
-  { prop: 'period', label: '周期', width: 100, align: 'center' },
-  { prop: 'total_income', label: '总收入', width: 120, align: 'right', format: 'amount' },
-  { prop: 'total_expense', label: '总支出', width: 120, align: 'right', format: 'amount' },
-  { prop: 'net_amount', label: '净额', width: 120, align: 'right', format: 'amount' },
-  { prop: 'transaction_count', label: '交易笔数', width: 100, align: 'center' }
-])
+
 
 // 获取当前tab页的数据
 const fetchTabData = async (params = {}) => {
@@ -341,10 +340,7 @@ const handleTransactionsPageChange = (page) => {
   fetchTabData(currentParams)
 }
 
-const handleReportsPageChange = (page) => {
-  reportsPagination.currentPage = page
-  fetchTabData(currentParams)
-}
+
 </script>
 
 <style scoped>

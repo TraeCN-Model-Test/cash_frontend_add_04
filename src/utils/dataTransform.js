@@ -128,7 +128,7 @@ export const transformReportData = (backendData) => {
     balance: backendData.balance || 0,
     transaction_count: backendData.transaction_count || 0,
     generated_at: new Date().toISOString(), // 添加生成时间
-    categories: backendData.category_stats || {},
+    category_stats: backendData.category_stats || {},
     has_data: backendData.has_data || false,
     comparison: backendData.comparison || {}
   }
